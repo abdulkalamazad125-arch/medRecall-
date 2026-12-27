@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#174b43">
+<title>MedRecall</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#172b28;background:#f4f7f5}
+*{box-sizing:border-box}body{margin:0;padding:14px;max-width:820px;margin-inline:auto}
+header{background:#174b43;color:#fff;padding:20px;border-radius:18px;margin-bottom:14px}
+h1{margin:0;font-size:26px}header p{margin:5px 0 0;color:#d9e9e4}
+nav{display:flex;gap:7px;overflow-x:auto;padding:4px 0 10px}
+nav button{white-space:nowrap;width:auto;margin:0;padding:10px 13px;min-height:42px}
+button{font:inherit;background:#17685a;color:#fff;border:0;border-radius:10px;padding:11px 13px;font-weight:650;min-height:44px;cursor:pointer}
+button.secondary{background:#e8f1ed;color:#174b43;border:1px solid #cbded5}
+button.danger{background:#a33d35}
+.card{background:#fff;border:1px solid #dce7e2;border-radius:15px;padding:15px;margin:10px 0}
+h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:10px 0 5px}
+.muted,small{color:#63736e;font-size:13px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 5px}
+input,select{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid #bdccc5;background:#fff;color:#172b28;min-height:44px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:#edf4f0;border-radius:12px;padding:12px}.stat strong{display:block;font-size:22px}
+.item{padding:12px 0;border-top:1px solid #e5ece8}.item:first-child{border-top:0}
+.item strong{display:block}.item button{width:auto;margin:7px 6px 0 0;padding:8px 11px;min-height:38px;font-size:13px}
+.tag{display:inline-block;font-size:12px;background:#e8f1ed;padding:3px 8px;border-radius:20px;margin:5px 5px 0 0}
+.empty{color:#63736e;font-size:14px;padding:8px 0}
+.panel{display:none}.panel.active{display:block}
+.daygrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.daygrid div{padding:8px 2px;border-radius:8px;font-size:12px;min-height:34px}
+.dayhead{font-weight:700;color:#63736e}.hasdue{background:#e2f0e9;font-weight:700}.selected{outline:2px solid #17685a}
+.bar{height:9px;background:#e8efeb;border-radius:10px;overflow:hidden;margin:5px 0 10px}.bar span{display:block;height:100%;background:#31816e}
+.notice{background:#fff4dc;border:1px solid #f0d89d;padding:10px;border-radius:10px;font-size:13px}
+footer{font-size:12px;color:#63736e;padding:12px 2px 30px}
+@media(max-width:420px){.stats{grid-template-columns:repeat(3,1fr)}.stat{padding:9px}.stat strong{font-size:19px}}
+</style>
+
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#174b43">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.log("Service worker:", err));
+  });
+}
+</script>
+</head>
+<body>
+<header><h1>MedRecall</h1><p>Your spaced-repetition study companion</p></header>
+<nav aria-label="Main sections">
+<button type="button" data-tab="home">Dashboard</button>
+<button type="button" class="secondary" data-tab="add">Add topic</button>
+<button type="button" class="secondary" data-tab="calendar">Calendar</button>
+<button type="button" class="secondary" data-tab="stats">Statistics</button>
+<button type="button" class="secondary" data-tab="backup">Backup</button>
+</nav>
+
+<section id="home" class="panel active">
+ <div class="card"><h2>Today's overview</h2><div class="stats">
+  <div class="stat"><strong id="dueCount">0</strong><small>Due / overdue</small></div>
+  <div class="stat"><strong id="totalCount">0</strong><small>Total topics</small></div>
+  <div class="stat"><strong id="doneCount">0</strong><small>Done today</small></div>
+ </div><p class="muted" id="todayText"></p></div>
+ <div class="card"><h2>Today's revisions</h2><div id="dueList" class="empty">No revisions due today.</div></div>
+ <div class="card"><h2>Upcoming revisions · next 14 days</h2><div id="upcomingList" class="empty">No upcoming revisions.</div></div>
+ <div class="card"><h2>New topics studied</h2><div id="recentList" class="empty">No topics added yet.</div><button type="button" id="goAdd">+ Add a new topic</button></div>
+ <div class="notice">Reminder note: this version shows due work whenever you open the app. Reliable automatic notifications while Chrome is closed need a hosted/installable PWA version; we can set that up in a later step.</div>
+</section>
+
+<section id="add" class="panel">
+ <div class="card"><h2>Add a studied topic</h2>
+ <form id="topicForm">
+  <label for="topic">Topic name</label><input id="topic" required maxlength="100" placeholder="e.g. Heart failure">
+  <label for="subject">Subject</label><select id="subject">
+   <option>Cardiology</option><option>Neurology</option><option>Gastroenterology</option><option>Nephrology</option><option>Endocrinology</option><option>Respiratory Medicine</option><option>Infectious Diseases</option><option>Hematology</option><option>Rheumatology</option><option>General Medicine</option><option>Other</option>
+  </select>
+  <label for="studyDate">Date studied (Day 1)</label><input id="studyDate" type="date" required>
+  <button type="submit" style="width:100%;margin-top:14px">Add topic & create revision plan</button>
+ </form>
+ <p class="muted">Each topic gets its own plan: Day 2, 7, 14, 28, 60, 90 and 180 (counting the study date as Day 1).</p></div>
+</section>
+
+<section id="calendar" class="panel">
+ <div class="card"><h2>Revision calendar</h2><div class="row"><button type="button" id="prevMonth" class="secondary">← Previous</button><button type="button" id="nextMonth" class="secondary">Next →</button></div>
+ <h3 id="monthLabel"></h3><div id="calendarGrid" class="daygrid"></div><p class="muted">Calendar colours: <span class="tag" style="background:#ccebd8;color:#155b35">Green = completed</span> <span class="tag" style="background:#f8d4d1;color:#8b211b">Red = missed / overdue</span> <span class="tag" style="background:#ffe9b8;color:#755000">Yellow = due today</span>. Tap a date to see its topics.</p><div id="calendarDetails" class="empty">Choose a date.</div></div>
+</section>
+
+<section id="stats" class="panel">
+ <div class="card"><h2>Subject-wise progress</h2><div id="subjectStats" class="empty">Add topics to see statistics.</div></div>
+ <div class="card"><h2>Overall revision progress</h2><div id="overallStats" class="empty">No revision data yet.</div></div>
+</section>
+
+<section id="backup" class="panel">
+ <div class="card"><h2>Backup your study data</h2><p class="muted">Export a backup file regularly, especially before clearing Chrome data or changing phones.</p>
+ <button type="button" id="exportBtn" style="width:100%">Download backup</button>
+ <label for="importFile">Restore from a MedRecall backup</label><input type="file" id="importFile" accept=".json,application/json">
+ <p class="muted">Restoring replaces the topics currently stored in this browser.</p></div>
+</section>
+<footer>MedRecall saves data in this browser on this device. It is not synced automatically across browsers or devices. Revision intervals are counted inclusively: Day 2 is one calendar day after Day 1; Day 7 is six days after Day 1.</footer>
+
+<script>
+(function(){
+ const KEY='medrecall_topics_v2', dayLabels=[2,7,14,28,60,90,180], offsets=[1,6,13,27,59,89,179];
+ const $=id=>document.getElementById(id);
+ const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+ const parse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12)};
+ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return iso(d)};
+ const fmt=s=>parse(s).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+ const monthFmt=d=>d.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ let topics=[];try{topics=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(topics))topics=[]}catch(e){topics=[]}
+ const save=()=>localStorage.setItem(KEY,JSON.stringify(topics));
+ $('studyDate').value=todayISO();$('todayText').textContent='Today: '+fmt(todayISO());
+ function go(tab){document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active',p.id===tab));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('secondary',b.dataset.tab!==tab));if(tab==='calendar')renderCalendar();if(tab==='stats')renderStats()}
+ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.tab)));
+ $('goAdd').addEventListener('click',()=>go('add'));
+ function dueRows(){let rows=[];topics.forEach(t=>t.revisions.forEach((r,i)=>{if(!r.done&&r.date<=todayISO())rows.push({t,r,i})}));return rows.sort((a,b)=>a.r.date.localeCompare(b.r.date))}
+ function makeItem(t,extra){const div=document.createElement('div');div.className='item';const title=document.createElement('strong');title.textContent=t.name;div.appendChild(title);const info=document.createElement('div');info.className='muted';info.textContent=t.subject+' · '+extra;div.appendChild(info);return div}
+ function action(label,fn,cls){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls||'';b.addEventListener('click',fn);return b}
+ function completeRevision(t,r,i){
+  const choice=prompt('How difficult was this revision? Enter:\\n1 = Easy\\n2 = Moderate\\n3 = Difficult','1');
+  if(choice===null)return;
+  const levels={'1':'Easy','2':'Moderate','3':'Difficult'};
+  if(!levels[choice]){alert('Please enter 1, 2 or 3.');return}
+  r.done=true;r.doneDate=todayISO();r.difficulty=levels[choice];save();render();
+ }
+ function render(){
+  const due=dueRows();$('dueCount').textContent=due.length;$('totalCount').textContent=topics.length;
+  $('doneCount').textContent=topics.reduce((n,t)=>n+t.revisions.filter(r=>r.done&&r.doneDate===todayISO()).length,0);
+  const dl=$('dueList');dl.replaceChildren();if(!due.length)dl.textContent='No revisions due today. Great work!';
+  due.forEach(({t,r,i})=>{const wrap=makeItem(t,'Revision '+(i+1)+' · due '+fmt(r.date));const b=action('✓ Mark completed',()=>completeRevision(t,r,i));wrap.appendChild(b);const late=document.createElement('span');late.className='tag';late.style.background=r.date<todayISO()?'#f8d4d1':'#ffe9b8';late.style.color=r.date<todayISO()?'#8b211b':'#755000';late.textContent=r.date<todayISO()?'✕ Missed / overdue':'Due today';wrap.appendChild(late);dl.appendChild(wrap)});
+  const up=$('upcomingList');up.replaceChildren();let upcoming=[];topics.forEach(t=>t.revisions.forEach((r,i)=>{if(!r.done&&r.date>todayISO()&&r.date<=addDays(todayISO(),14))upcoming.push({t,r,i})}));upcoming.sort((a,b)=>a.r.date.localeCompare(b.r.date));
+  if(!upcoming.length)up.textContent='No upcoming revisions in the next 14 days.';
+  upcoming.forEach(x=>up.appendChild(makeItem(x.t,'Revision '+(x.i+1)+' · '+fmt(x.r.date))));
+  const recent=$('recentList');recent.replaceChildren();if(!topics.length)recent.textContent='No topics added yet.';
+  topics.slice().sort((a,b)=>b.studyDate.localeCompare(a.studyDate)).slice(0,5).forEach(t=>recent.appendChild(makeItem(t,'Studied '+fmt(t.studyDate))));
+ }
+ $('topicForm').addEventListener('submit',e=>{e.preventDefault();const name=$('topic').value.trim(),studyDate=$('studyDate').value;if(!name||!studyDate)return;if(studyDate>todayISO()){alert('Study date cannot be in the future.');return}topics.push({id:Date.now().toString()+Math.random().toString(16).slice(2),name,subject:$('subject').value,studyDate,revisions:offsets.map(n=>({date:addDays(studyDate,n),done:false,difficulty:null,doneDate:null}))});save();$('topic').value='';render();alert('Topic added. Its 7 revision dates have been created.');go('home')});
+ let calMonth=new Date();calMonth.setDate(1);let selectedDate=todayISO();
+ function renderCalendar(){
+  $('monthLabel').textContent=monthFmt(calMonth);const grid=$('calendarGrid');grid.replaceChildren();
+  ['S','M','T','W','T','F','S'].forEach(x=>{const el=document.createElement('div');el.className='dayhead';el.textContent=x;grid.appendChild(el)});
+  const first=new Date(calMonth.getFullYear(),calMonth.getMonth(),1,12),start=first.getDay(),days=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,0,12).getDate();
+  for(let i=0;i<start;i++){const blank=document.createElement('div');grid.appendChild(blank)}
+  for(let n=1;n<=days;n++){const d=new Date(calMonth.getFullYear(),calMonth.getMonth(),n,12),s=iso(d),el=document.createElement('div');el.textContent=n;
+   const dayRows=[];topics.forEach(t=>t.revisions.forEach(r=>{if(r.date===s)dayRows.push(r)}));
+   const hasDone=dayRows.some(r=>r.done),hasMissed=dayRows.some(r=>!r.done&&r.date<todayISO()),hasToday=dayRows.some(r=>!r.done&&r.date===todayISO()),hasFuture=dayRows.some(r=>!r.done&&r.date>todayISO());
+   if(hasMissed)el.style.background='#f8d4d1',el.style.color='#8b211b',el.style.fontWeight='700';
+   else if(dayRows.length&&dayRows.every(r=>r.done))el.style.background='#ccebd8',el.style.color='#155b35',el.style.fontWeight='700';
+   else if(hasToday)el.style.background='#ffe9b8',el.style.color='#755000',el.style.fontWeight='700';
+   else if(hasDone)el.style.background='#ccebd8',el.style.color='#155b35',el.style.fontWeight='700';
+   else if(hasFuture)el.style.background='#e5eee9',el.style.color='#174b43';
+   if(s===selectedDate)el.classList.add('selected');
+   el.tabIndex=0;el.setAttribute('role','button');el.addEventListener('click',()=>{selectedDate=s;renderCalendar()});grid.appendChild(el)}
+  const detail=$('calendarDetails');detail.replaceChildren();const rows=[];topics.forEach(t=>t.revisions.forEach((r,i)=>{if(r.date===selectedDate)rows.push({t,r,i})}));
+  const heading=document.createElement('strong');heading.textContent=fmt(selectedDate);detail.appendChild(heading);
+  if(!rows.length){const p=document.createElement('p');p.className='muted';p.textContent='No scheduled revisions on this date.';detail.appendChild(p)}
+  rows.forEach(x=>{const p=document.createElement('p');p.className='muted';const status=x.r.done?'✓ Completed':(x.r.date<todayISO()?'✕ Missed / overdue':(x.r.date===todayISO()?'Due today':'Pending'));p.textContent=x.t.name+' · '+x.t.subject+' · '+status;detail.appendChild(p)});
+ }
+ $('prevMonth').addEventListener('click',()=>{calMonth.setMonth(calMonth.getMonth()-1);renderCalendar()});
+ $('nextMonth').addEventListener('click',()=>{calMonth.setMonth(calMonth.getMonth()+1);renderCalendar()});
+ function renderStats(){
+  const box=$('subjectStats');box.replaceChildren();const subjects={};topics.forEach(t=>{if(!subjects[t.subject])subjects[t.subject]={topics:0,done:0,total:0};subjects[t.subject].topics++;subjects[t.subject].done+=t.revisions.filter(r=>r.done).length;subjects[t.subject].total+=t.revisions.length});
+  if(!Object.keys(subjects).length)box.textContent='Add topics to see statistics.';
+  Object.entries(subjects).sort().forEach(([name,v])=>{const p=document.createElement('p');p.innerHTML='';const strong=document.createElement('strong');strong.textContent=name+' · '+v.topics+' topics';const txt=document.createElement('div');txt.className='muted';txt.textContent=v.done+' of '+v.total+' revisions completed';const bar=document.createElement('div');bar.className='bar';const span=document.createElement('span');span.style.width=(v.total?100*v.done/v.total:0)+'%';bar.appendChild(span);box.append(strong,txt,bar)});
+  const all=topics.reduce((a,t)=>({done:a.done+t.revisions.filter(r=>r.done).length,total:a.total+t.revisions.length}),{done:0,total:0});
+  $('overallStats').textContent=all.total?all.done+' of '+all.total+' scheduled revisions completed ('+Math.round(100*all.done/all.total)+'%).':'No revision data yet.';
+ }
+ $('exportBtn').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({app:'MedRecall',version:2,exportedAt:new Date().toISOString(),topics},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='MedRecall-backup-'+todayISO()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ $('importFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const incoming=Array.isArray(data)?data:data.topics;if(!Array.isArray(incoming)||!incoming.every(t=>t&&typeof t.name==='string'&&Array.isArray(t.revisions)))throw Error('Invalid backup');if(confirm('Replace all current topics with '+incoming.length+' topics from this backup?')){topics=incoming;save();render();alert('Backup restored.')}}catch(err){alert('Could not restore this file. Please choose a valid MedRecall backup.')}e.target.value=''});
+ render();
+})();
+</script>
+</body></html>
